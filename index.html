@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NetQuiz Pro - Professional Certification</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;500;700;900&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans Georgian', sans-serif; background: #f8fafc; }
+        .cert-font { font-family: 'Playfair Display', serif; }
+        
+        /* სქროლირებადი ნავიგაცია */
+        .nav-container-scroll {
+            max-height: 400px; /* ფიქსირებული სიმაღლე */
+            overflow-y: auto;
+            padding-right: 8px;
+        }
+
+        /* ლამაზი Scrollbar-ის სტილი */
+        .nav-container-scroll::-webkit-scrollbar { width: 4px; }
+        .nav-container-scroll::-webkit-scrollbar-track { background: #f1f5f9; }
+        .nav-container-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .nav-container-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .nav-grid-compact {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr); /* 5 სვეტი სტაბილურობისთვის */
+            gap: 6px;
+        }
+        
+        .nav-dot { 
+            width: 100%; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; 
+            font-size: 11px; cursor: pointer; border-radius: 6px; border: 1px solid #e2e8f0; 
+            background: white; transition: all 0.2s;
+        }
+        .nav-dot.current { background-color: #4f46e5 !important; color: white !important; border-color: #4f46e5; box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.4); }
+        .nav-dot.answered { border: 2px solid #4f46e5; color: #4f46e5; font-weight: bold; background: #f5f3ff; }
+        
+        /* PDF ფორმატირება */
+        .pdf-card { page-break-inside: avoid; border: 1px solid #f1f5f9; padding: 12px; border-radius: 8px; margin-bottom: 8px; }
+        .cert-container { page-break-after: always; border: 15px double #e2e8f0; padding: 40px; text-align: center; background: white; }
+        
+        @media print { .no-print { display: none !important; } }
+
+        /* შეკითხვის სურათი */
+        .question-image-container {
+            width: 100%;
+            max-height: 220px;
+            overflow: hidden;
+            border-radius: 16px;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, #f0f4ff 0%, #e8eeff 100%);
+            border: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        .question-image-container img {
+            width: 100%;
+            height: 220px;
+            object-fit: cover;
+            border-radius: 16px;
+            display: block;
+        }
+        .question-image-container .img-overlay {
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            background: linear-gradient(transparent, rgba(0,0,0,0.3));
+            height: 60px;
+            border-radius: 0 0 16px 16px;
+        }
+
+        /* სერტიფიკატი */
+        .cert-wrapper {
+            background: linear-gradient(135deg, #f8faff 0%, #eff2ff 100%);
+            border: 3px solid #4f46e5;
+            border-radius: 24px;
+            padding: 48px 40px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .cert-wrapper::before {
+            content: '';
+            position: absolute;
+            top: -60px; right: -60px;
+            width: 200px; height: 200px;
+            background: radial-gradient(circle, rgba(79,70,229,0.08) 0%, transparent 70%);
+            border-radius: 50%;
+        }
+        .cert-wrapper::after {
+            content: '';
+            position: absolute;
+            bottom: -60px; left: -60px;
+            width: 200px; height: 200px;
+            background: radial-gradient(circle, rgba(79,70,229,0.06) 0%, transparent 70%);
+            border-radius: 50%;
+        }
+        .cert-seal {
+            width: 90px; height: 90px;
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            margin: 0 auto 24px;
+            box-shadow: 0 8px 32px rgba(79,70,229,0.3);
+            font-size: 36px;
+        }
+        .cert-stars { color: #f59e0b; font-size: 20px; letter-spacing: 4px; }
+
+        /* PDF სტილი სერტიფიკატისთვის */
+        .cert-container {
+            page-break-after: always;
+            background: white;
+            padding: 50px;
+            text-align: center;
+            border: 15px double #4f46e5;
+            margin-bottom: 12px;
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <header class="bg-white border-b p-4 sticky top-0 z-50 no-print flex justify-between items-center shadow-sm">
+        <h1 class="text-xl font-black text-indigo-600 italic uppercase tracking-tighter">NetQuiz <span class="text-gray-400 font-light">Pro</span></h1>
+        <div id="timer-box" class="hidden font-mono font-bold bg-indigo-50 px-4 py-1 rounded-full text-indigo-600 border border-indigo-100">45:00</div>
+    </header>
+
+    <main class="container mx-auto p-4 md:p-8">
+        
+        <div id="welcome-screen" class="max-w-xl mx-auto bg-white rounded-3xl shadow-xl p-8 mt-6 border border-gray-100">
+            <div class="text-center mb-8">
+                <h2 class="text-2xl font-bold text-gray-800">კომპიუტერული ქსელი ორგანიზებისა და გამოყენების პრინციპები</h2>
+                <p class="text-gray-500">ტესტი</p>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3 mb-8">
+                <div class="bg-gray-50 p-4 rounded-2xl text-center border">
+                    <p class="text-[10px] text-gray-400 font-bold uppercase">კითხვები</p>
+                    <p class="text-xl font-black text-gray-700">90</p>
+                </div>
+                <div class="bg-gray-50 p-4 rounded-2xl text-center border">
+                    <p class="text-[10px] text-gray-400 font-bold uppercase">დრო</p>
+                    <p class="text-xl font-black text-gray-700">45 წთ</p>
+                </div>
+                <div class="bg-gray-50 p-4 rounded-2xl text-center border">
+                    <p class="text-[10px] text-gray-400 font-bold uppercase">ბარიერი</p>
+                    <p class="text-xl font-black text-gray-700">75%</p>
+                </div>
+            </div>
+
+            <div class="mb-6">
+                <label class="block text-sm font-bold text-gray-700 mb-2 ml-1">სტუდენტის სახელი და გვარი</label>
+                <input type="text" id="student-name" placeholder="შეიყვანეთ თქვენი სახელი" class="w-full p-4 border rounded-2xl outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+            </div>
+            
+            <button onclick="startQuiz()" class="w-full bg-indigo-600 text-white font-bold py-4 rounded-2xl hover:bg-indigo-700 shadow-lg transition-all active:scale-95">
+                ტესტირების დაწყება
+            </button>
+        </div>
+
+        <div id="quiz-screen" class="hidden flex flex-col lg:flex-row gap-6 max-w-6xl mx-auto">
+            <div class="lg:w-1/4 bg-white p-5 rounded-2xl border shadow-sm h-fit no-print sticky lg:top-24">
+                <div class="flex justify-between items-center mb-4">
+                    <h4 class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">ნავიგაცია</h4>
+                    <span id="nav-count" class="text-[10px] bg-indigo-100 text-indigo-600 px-2 py-0.5 rounded-full font-bold">0/90</span>
+                </div>
+                <div class="nav-container-scroll">
+                    <div id="nav-grid" class="nav-grid-compact"></div>
+                </div>
+                <button onclick="confirmEnd()" class="mt-6 w-full py-3 rounded-xl text-red-500 border border-red-100 text-xs font-bold hover:bg-red-50 transition-all">ტესტის დასრულება</button>
+            </div>
+
+            <div class="lg:w-3/4 bg-white p-8 rounded-3xl shadow-xl border border-gray-100 relative min-h-[500px] flex flex-col">
+                <div id="progress-bar" class="absolute top-0 left-0 h-1.5 bg-indigo-600 transition-all duration-500 rounded-t-3xl" style="width: 0%"></div>
+                
+                <div class="flex-grow">
+                    <p id="q-number" class="text-indigo-600 font-black text-xs mb-4 uppercase tracking-tighter"></p>
+                    <!-- შეკითხვის სურათი -->
+                    <div id="question-image" class="question-image-container" style="display:none;">
+                        <img id="question-img" src="" alt="კითხვის ილუსტრაცია" crossorigin="anonymous"/>
+                        <div class="img-overlay"></div>
+                    </div>
+                    <h3 id="question-text" class="text-xl font-bold text-gray-800 mb-8 leading-relaxed"></h3>
+                    <div id="options-container" class="space-y-3"></div>
+                </div>
+                
+                <div class="flex justify-between mt-12 pt-6 border-t border-gray-50">
+                    <button onclick="prevQuestion()" class="text-gray-400 font-bold hover:text-indigo-600 transition-colors px-4">წინა</button>
+                    <button id="next-btn" onclick="nextQuestion()" class="bg-indigo-600 text-white px-12 py-4 rounded-2xl font-bold hover:bg-indigo-700 transition-all shadow-lg hover:shadow-indigo-200">შემდეგი</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="result-screen" class="hidden max-w-4xl mx-auto pb-20">
+            <div id="fail-message" class="hidden text-center p-10 bg-white rounded-3xl shadow-xl border-2 border-red-50 mb-8">
+                <h3 class="text-2xl font-black text-red-600 mb-2">ბარიერი ვერ გადაილახა</h3>
+                <p class="text-gray-500 mb-6">სერტიფიკატისთვის საჭიროა 75%. გთხოვთ სცადოთ თავიდან.</p>
+                <button onclick="location.reload()" class="bg-indigo-600 text-white px-8 py-3 rounded-xl font-bold">თავიდან დაწყება</button>
+            </div>
+
+            <div id="report-content" class="bg-white p-6 md:p-12 rounded-xl border border-gray-100">
+                <!-- ეკრანის სერტიფიკატი (no-print-ში არ ჩართულია - ჩანს ეკრანზე) -->
+                <div id="cert-section" class="hidden mb-12 no-print">
+                    <div class="cert-wrapper">
+                        <div class="cert-seal">🏆</div>
+                        <p class="text-xs font-black tracking-[0.3em] text-indigo-400 uppercase mb-2">NetQuiz Pro — Certification</p>
+                        <h1 class="cert-font text-5xl text-indigo-900 mb-1">სერტიფიკატი</h1>
+                        <div class="cert-stars mb-6">★ ★ ★ ★ ★</div>
+                        <p class="text-gray-500 text-sm mb-3">ეს სერტიფიკატი გადაეცემა</p>
+                        <h2 id="cert-student-name" class="text-3xl font-black text-gray-800 mb-4"></h2>
+                        <div class="inline-block bg-indigo-600 text-white px-6 py-2 rounded-full text-sm font-bold mb-6">
+                            კომპიუტერული ქსელი — ორგანიზება და გამოყენება
+                        </div>
+                        <p class="text-gray-500 text-sm mb-8 italic">კურსის წარმატებით გავლისთვის</p>
+                        <div class="flex justify-around text-center pt-6 border-t border-indigo-100 relative z-10">
+                            <div>
+                                <p class="text-[10px] text-gray-400 uppercase font-bold tracking-widest mb-1">მიღებული ქულა</p>
+                                <p id="cert-score" class="text-3xl font-black text-indigo-600"></p>
+                            </div>
+                            <div class="w-px bg-indigo-100"></div>
+                            <div>
+                                <p class="text-[10px] text-gray-400 uppercase font-bold tracking-widest mb-1">სწორი პასუხი</p>
+                                <p id="cert-correct" class="text-3xl font-black text-green-600"></p>
+                            </div>
+                            <div class="w-px bg-indigo-100"></div>
+                            <div>
+                                <p class="text-[10px] text-gray-400 uppercase font-bold tracking-widest mb-1">თარიღი</p>
+                                <p id="cert-date" class="text-xl font-bold text-gray-800"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PDF-ისთვის სერტიფიკატი (მხოლოდ PDF-ში ჩანს) -->
+                <div id="cert-section-pdf" class="hidden cert-container mb-12">
+                    <h1 class="cert-font text-5xl text-indigo-900 mb-2">🏆 CERTIFICATE</h1>
+                    <p class="text-gray-400 tracking-widest text-[10px] mb-8 font-bold uppercase">Completion Award — NetQuiz Pro</p>
+                    <p class="text-gray-500 text-sm mb-2">ეს სერტიფიკატი გადაეცემა</p>
+                    <h2 id="pdf-student-name" class="text-4xl font-bold text-gray-800 mb-4 border-b-2 border-indigo-600 inline-block px-12 pb-2"></h2>
+                    <p class="text-base text-gray-600 mb-2 italic">კომპიუტერული ქსელი — ორგანიზება და გამოყენება</p>
+                    <p class="text-sm text-gray-500 mb-10 italic">კურსის წარმატებით გავლისთვის</p>
+                    <div class="flex justify-around text-center pt-8 border-t">
+                        <div><p class="text-[10px] text-gray-400 uppercase">ქულა</p><p id="pdf-score" class="text-2xl font-bold text-indigo-600"></p></div>
+                        <div><p class="text-[10px] text-gray-400 uppercase">სწორი</p><p id="pdf-correct" class="text-2xl font-bold text-green-600"></p></div>
+                        <div><p class="text-[10px] text-gray-400 uppercase">თარიღი</p><p id="pdf-date" class="text-xl font-bold text-gray-800"></p></div>
+                    </div>
+                </div>
+
+                <div class="flex justify-between items-end border-b pb-6 mb-8">
+                    <h2 class="text-2xl font-black italic">EXAM REPORT</h2>
+                    <div id="final-stats" class="text-right">
+                        <p id="res-name" class="font-bold text-indigo-600"></p>
+                        <p id="res-percent" class="text-3xl font-black"></p>
+                    </div>
+                </div>
+                <div id="review-area"></div>
+            </div>
+
+            <div class="flex flex-col items-center py-10 no-print gap-4">
+                <div id="cert-actions" class="hidden flex flex-col items-center gap-4 w-full max-w-sm">
+                    <button onclick="downloadPDF()" id="pdf-btn" class="w-full bg-green-600 text-white px-12 py-5 rounded-2xl font-bold shadow-2xl hover:bg-green-700 transition-all flex items-center justify-center gap-3">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        PDF ანგარიშის შენახვა
+                    </button>
+                    <button onclick="downloadCertificate()" class="w-full bg-indigo-600 text-white px-12 py-5 rounded-2xl font-bold shadow-2xl hover:bg-indigo-700 transition-all flex items-center justify-center gap-3">
+                        🏆 სერტიფიკატის ჩამოტვირთვა
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // (კითხვების ბლოკი - 90 კითხვა)
+        const quizData = [
+            { q: "რომელი სერვერი პასუხობს მოწყობილობის მოთხოვნას IP მისამართის ავტომატურ მიღებაზე?", a: "DHCP სერვერი", o: ["DNS სერვერი", "FTP სერვერი", "Web სერვერი", "DHCP სერვერი", "SMTP სერვერი"] },
+            { q: "რამდენი ბიტისგან შედგება IPv6 მისამართი?", a: "128 ბიტი", o: ["32 ბიტი", "48 ბიტი", "64 ბიტი", "128 ბიტი", "256 ბიტი"] },
+            { q: "რომელი მოწყობილობა მუშაობს OSI მოდელის მე-3 (Network) დონეზე?", a: "Router", o: ["Switch", "Hub", "Router", "Bridge", "Access Point"] },
+            { q: "რა ეწოდება ფიზიკურ მისამართს, რომელიც ქსელურ ბარათშია ჩაწერილი?", a: "MAC მისამართი", o: ["IP მისამართი", "MAC მისამართი", "Port ნომერი", "SSID", "Default Gateway"] },
+            { q: "რომელი პროტოკოლი გამოიყენება ფაილების გადასაცემად?", a: "FTP", o: ["HTTP", "FTP", "SMTP", "POP3", "IMAP"] },
+            { q: "რა არის Ethernet-ის მთავარი დანიშნულება?", a: "ლოკალური ქსელების (LAN) ტექნოლოგიური სტანდარტიზაცია", o: ["მხოლოდ Wi-Fi-ს მართვა", "ლოკალური ქსელების (LAN) ტექნოლოგიური სტანდარტიზაცია", "ელ-ფოსტის გაგზავნა", "IP მისამართების შექმნა", "ბრაუზერის ფუნქციონირება"] },
+            { q: "რომელ OSI დონეზე მუშაობს HTTP, FTP და SMTP?", a: "Application", o: ["Physical", "Network", "Transport", "Presentation", "Application"] },
+            { q: "რას ნიშნავს MESH ტოპოლოგია?", a: "ყველა მოწყობილობა პირდაპირაა დაკავშირებული ყველა დანარჩენთან", o: ["ყველა კომპიუტერი ერთ კაბელზეა შეერთებული", "კომპიუტერები წრეს ქმნიან", "ყველა მოწყობილობა პირდაპირაა დაკავშირებული ყველა დანარჩენთან", "გამოიყენება მხოლოდ ერთი ცენტრალური ჰაბი", "ქსელი, რომელიც მხოლოდ უსადენოა"] },
+            { q: "რომელი კაბელი იყენებს სინათლეს მონაცების გადასაცემად?", a: "Fiber Optic", o: ["Coaxial", "UTP", "STP", "Fiber Optic", "RJ-11"] },
+            { q: "რა არის 'გრეხილი წყვილი' (Twisted Pair) კაბელის დაგრეხვის მიზანი?", a: "ელექტრომაგნიტური ხარვეზების შესამცირებლად", o: ["კაბელის სიმტკიცისთვის", "ელექტრომაგნიტური ხარვეზების შესამცირებლად", "მონაცემების დასაჩქარებლად", "იზოლაციის გასაუმჯობესებლად", "უფრო გრძელი კაბელის მისაღებად"] },
+            { q: "IPv4 მისამართის რომელ კლასს მიეკუთვნება 172.16.0.1?", a: "Class B", o: ["Class A", "Class B", "Class C", "Class D", "Class E"] },
+            { q: "რომელი პროტოკოლი უზრუნველყოფს ვებ-გვერდების უსაფრთხო (დაშიფრულ) გადაცემას?", a: "HTTPS", o: ["HTTP", "HTTPS", "FTP", "Telnet", "SSH"] },
+            { q: "რა არის PAN-ის (Personal Area Network) მაგალითი?", a: "Bluetooth კავშირი ტელეფონსა და ყურსასმენს შორის", o: ["ინტერნეტი", "ქალაქის ქსელი", "Bluetooth კავშირი ტელეფონსა და ყურსასმენს შორის", "კომპანიის შიდა ქსელი", "Wi-Fi აეროპორტში"] },
+            { q: "რომელი მოწყობილობაა 'არაინტელექტუალური' და აგზავნის სიგნალს ყველა პორტზე?", a: "Hub", o: ["Switch", "Router", "Hub", "Bridge", "Gateway"] },
+            { q: "რამდენი დონეა OSI მოდელში?", a: "7", o: ["4", "5", "6", "7", "8"] },
+            { q: "რას ნიშნავს სტატიკური IP დამისამართება?", a: "IP გაწერილია ხელით და არ იცვლება", o: ["IP იცვლება ყოველი ჩართვისას", "IP გაწერილია ხელით და არ იცვლება", "IP ენიჭება DHCP-ით", "IP მისამართი საერთოდ არ არსებობს", "IP დამოკიდებულია მხოლოდ ბრაუზერზე"] },
+            { q: "რომელი მოწყობილობა გამოიყენება უსადენო ქსელში წვდომის წერტილად?", a: "Wireless Access Point", o: ["Hub", "Wireless Access Point", "Coaxial Cable", "Hardware Firewall", "Bridge"] },
+            { q: "რომელი პროტოკოლი გამოიყენება ელ-ფოსტის გასაგზავნად?", a: "SMTP", o: ["POP3", "IMAP", "SMTP", "HTTP", "FTP"] },
+            { q: "რა არის MAN ქსელის დანიშნულება?", a: "მთელი ქალაქის ან მუნიციპალიტეტის დაფარვა", o: ["ერთი ოთახის დაფარვა", "მთელი ქალაქის ან მუნიციპალიტეტის დაფარვა", "გლობალური კავშირი კონტინენტებს შორის", "მხოლოდ პერსონალური მოწყობილობების კავშირი", "სერვერების ერთმანეთთან დაკავშირება"] },
+            { q: "OSI მოდელის მე-4 დონეა:", a: "Transport", o: ["Network", "Transport", "Session", "Presentation", "Data Link"] },
+            { q: "რომელი ტოპოლოგია გამოიყენება, როცა ყველა კომპიუტერი ცენტრალურ Switch-ზეა შეერთებული?", a: "STAR", o: ["BUS", "RING", "STAR", "MESH", "Hybrid"] },
+            { q: "რამდენი ბიტისგან შედგება MAC მისამართი?", a: "48", o: ["32", "48", "64", "128", "16"] },
+            { q: "რა არის ერთრანგიანი (P2P) ქსელის მინუსი?", a: "რთულია ცენტრალიზებული მართვა და უსაფრთხოების კონტროლი", o: ["ძვირია", "რთულია ასაწყობად", "რთულია ცენტრალიზებული მართვა და უსაფრთხოების კონტროლი", "საჭიროებს სერვერს", "მუშაობს მხოლოდ ოპტიკაზე"] },
+            { q: "რომელი კაბელი გამოიყენებოდა ძველ ქსელებში და ჰგავს ტელევიზიის კაბელს?", a: "Coaxial", o: ["Coaxial", "UTP", "STP", "Fiber", "HDMI"] },
+            { q: "რა არის IPv4 Loopback მისამართი?", a: "127.0.0.1", o: ["192.168.1.1", "10.0.0.1", "127.0.0.1", "255.255.255.255", "0.0.0.0"] },
+            { q: "რა განსხვავებაა TCP-სა და UDP-ს შორის?", a: "TCP უზრუნველყოფს მიღების დადასტურებას, UDP - არა", o: ["TCP უფრო სწრაფია", "TCP უზრუნველყოფს მიღების დადასტურებას, UDP - არა", "UDP უფრო საიმედოა", "TCP მუშაობს მე-3 დონეზე", "განსხვავება არ არის"] },
+            { q: "რა არის Default Gateway-ს ფუნქცია?", a: "ტრაფიკის გაგზავნა ლოკალური ქსელის გარეთ (სხვა ქსელში)", o: ["კომპიუტერის სახელის გარდაქმნა IP-ში", "ტრაფიკის გაგზავნა ლოკალური ქსელის გარეთ (სხვა ქსელში)", "IP მისამართების დარიგება", "ვირუსების დაბლოკვა", "კაბელების შეერთება"] },
+            { q: "რომელ კლასს მიეკუთვნება IPv4 მისამართი 192.168.5.10?", a: "Class C", o: ["Class A", "Class B", "Class C", "Class D", "Class E"] },
+            { q: "რა არის აპარატურული Firewall-ის დანიშნულება?", a: "ქსელის დაცვა გარე შემოჭრისგან ტრაფიკის გაფილტვრით", o: ["მონაცების შენახვა", "ქსელის დაცვა გარე შემოჭრისგან ტრაფიკის გაფილტვრით", "ინტერნეტის სიჩქარის გაზრდა", "IP მისამართების ავტომატური მინიჭება", "დენის მიწოდება მოწყობილობებისთვის"] },
+            { q: "რომელი ტოპოლოგიის დროს წყვეტს მთელი ქსელი მუშაობას, თუ მთავარი კაბელი (Backbone) დაზიანდა?", a: "BUS", o: ["STAR", "BUS", "MESH", "Hybrid", "Wireless"] },
+            { q: "რამდენი ბიტისგან შედგება IPv4 მისამართი?", a: "32", o: ["128", "64", "48", "32", "16"] },
+            { q: "რა არის IMAP პროტოკოლის უპირატესობა POP3-თან შედარებით?", a: "ინახავს წერილებს სერვერზე და სინქრონიზაციას ახდენს მოწყობილობებს შორის", o: ["უფრო სწრაფია", "ინახავს წერილებს სერვერზე და სინქრონიზაციას ახდენს მოწყობილობებს შორის", "მხოლოდ ტექსტს აგზავნის", "არ საჭიროებს ინტერნეტს", "უფრო ძველია"] },
+            { q: "OSI მოდელის მე-2 დონეა:", a: "Data Link", o: ["Physical", "Data Link", "Network", "Transport", "Session"] },
+            { q: "რომელი მოწყობილობა ყოფს Collision Domain-ებს ყოველ პორტზე?", a: "Switch", o: ["Hub", "Switch", "Bridge", "Repeater", "Modem"] },
+            { q: "რას ნიშნავს WLAN?", a: "Wireless Local Area Network", o: ["Wide Local Area Network", "Wireless Local Area Network", "Wired LAN", "World LAN", "Web LAN"] },
+            { q: "რომელი დონეა პასუხისმგებელი მონაცემთა დაშიფვრასა და ფორმატირებაზე (მაგ. JPEG, MP3)?", a: "Presentation", o: ["Application", "Presentation", "Session", "Transport", "Network"] },
+            { q: "რომელი პროტოკოლი მუშაობს OSI-ს მე-3 დონეზე?", a: "IP", o: ["TCP", "UDP", "IP", "HTTP", "Ethernet"] },
+            { q: "რა არის ჰიბრიდული ტოპოლოგია?", a: "ორი ან მეტი სხვადასხვა ტოპოლოგიის გაერთიანება", o: ["მხოლოდ უსადენო კავშირი", "ორი ან მეტი სხვადასხვა ტოპოლოგიის გაერთიანება", "ქსელი სერვერის გარეშე", "ქსელი, რომელიც მხოლოდ ოპტიკით მუშაობს", "ინტერნეტი"] },
+            { q: "IPv6 მისამართი იწერება შემდეგ ფორმატში:", a: "თექვსმეტობითი (Hexadecimal)", o: ["ათობითი (Decimal)", "ორობითი (Binary)", "რვაობითი (Octal)", "თექვსმეტობითი (Hexadecimal)", "ტექსტური"] },
+            { q: "რომელი მოწყობილობა აკავშირებს ორ LAN სეგმენტს და ფილტრავს ტრაფიკს MAC-ით?", a: "Bridge", o: ["Hub", "Router", "Bridge", "Firewall", "Repeater"] },
+            { q: "რა არის WAN ქსელის მაგალითი?", a: "ინტერნეტი", o: ["სახლის Wi-Fi", "ოფისის LAN", "ინტერნეტი", "Bluetooth კავშირი", "სკოლის ლაბორატორია"] },
+            { q: "TCP/IP მოდელის 'Internet' დონე შეესაბამება OSI-ს:", a: "Network", o: ["Physical", "Data Link", "Network", "Transport", "Application"] },
+            { q: "რა ეწოდება პროცესს, როცა მოწყობილობა იღებს დროებით IP მისამართს?", a: "Dynamic addressing", o: ["Static addressing", "Dynamic addressing", "NAT", "Subnetting", "Routing"] },
+            { q: "რა არის STP კაბელის უპირატესობა UTP-სთან შედარებით?", a: "უკეთესად არის დაცული ელექტრომაგნიტური ხარვეზებისგან", o: ["უფრო იაფია", "უფრო თხელია", "უკეთესად არის დაცული ელექტრომაგნიტური ხარვეზებისგან", "უფრო გრძელია", "არ საჭიროებს კონექტორებს"] },
+            { q: "OSI მოდელის მე-5 დონეა:", a: "Session", o: ["Transport", "Session", "Presentation", "Network", "Physical"] },
+            { q: "რომელი პროტოკოლი გამოიყენება ელ-ფოსტის მისაღებად?", a: "POP3 / IMAP", o: ["SMTP", "FTP", "POP3 / IMAP", "HTTP", "DNS"] },
+            { q: "რა არის OSI მოდელის პირველი დონე?", a: "Physical", o: ["Application", "Physical", "Data Link", "Network", "Transport"] },
+            { q: "რომელი მოწყობილობაა საჭირო სხვადასხვა ქსელების დასაკავშირებლად?", a: "Router", o: ["Hub", "Switch", "Router", "Access Point", "Bridge"] },
+            { q: "რა არის RJ-45?", a: "კონექტორის ტიპი გრეხილი წყვილისთვის", o: ["პროტოკოლი", "კონექტორის ტიპი გრეხილი წყვილისთვის", "IP მისამართის ნაწილი", "ოპერაციული სისტემა", "კაბელის სიგრძე"] },
+            { q: "კლიენტ-სერვერულ მოდელში:", a: "სერვერი აწვდის რესურსებს, კლიენტი მოიხმარს", o: ["ყველა კომპიუტერი თანაბარია", "სერვერი აწვდის რესურსებს, კლიენტი მოიხმარს", "არ არის საჭირო კაბელი", "სერვერი არასდროს ითიშება", "კლიენტი მართავს სერვერს"] },
+            { q: "რომელი IPv4 კლასი გამოიყენება მულტიკასტინგისთვის?", a: "Class D", o: ["Class A", "Class B", "Class C", "Class D", "Class E"] },
+            { q: "რა არის 'Collision' ქსელში?", a: "მონაცემთა პაკეტების შეჯახება ერთ კაბელში", o: ["ქსელის სისწრაფე", "მონაცემთა პაკეტების შეჯახება ერთ კაბელში", "ვირუსის შემოტევა", "სერვერის გადატვირთვა", "კაბელის გაწყვეტა"] },
+            { q: "რომელი პროტოკოლი გამოიყენება IP მისამართის სახელად გადასაქცევად?", a: "DNS", o: ["DHCP", "DNS", "FTP", "HTTP", "ICMP"] },
+            { q: "რა არის MESH ტოპოლოგიის მთავარი უპირატესობა?", a: "მაღალი საიმედოობა (ერთი კავშირის გაწყვეტა ქსელს არ თიშავს)", o: ["დაბალი ფასი", "სიმარტივე", "მაღალი საიმედოობა (ერთი კავშირის გაწყვეტა ქსელს არ თიშავს)", "ნაკლები კაბელი", "მუშაობს მხოლოდ სერვერზე"] },
+            { q: "რომელი პროტოკოლია 'Connectionless'?", a: "UDP", o: ["TCP", "UDP", "HTTP", "FTP", "POP3"] },
+            { q: "რა არის 'Bandwidth'?", a: "ქსელის გამტარუნარიანობა (მონაცემთა გადაცემის მაქსიმალური სიჩქარე)", o: ["კაბელის ფერი", "ქსელის გამტარუნარიანობა (მონაცემთა გადაცემის მაქსიმალური სიჩქარე)", "IP მისამართების რაოდენობა", "სერვერის მეხსიერება", "Wi-Fi-ს პაროლი"] },
+            { q: "რომელი ტოპოლოგია ქმნის დახურულ წრეს?", a: "RING", o: ["BUS", "STAR", "RING", "MESH", "Hybrid"] },
+            { q: "რა არის IPv4-ის Class A-ს პირველი ოქტეტის დიაპაზონი?", a: "1-126", o: ["128-191", "192-223", "1-126", "224-239", "240-255"] },
+            { q: "რომელი OSI დონეა პასუხისმგებელი ლოგიკურ დამისამართებაზე?", a: "Network", o: ["Physical", "Data Link", "Network", "Transport", "Session"] },
+            { q: "რა ეწოდება TCP/IP მოდელის ზედა დონეს?", a: "Application", o: ["Network", "Internet", "Transport", "Application", "Physical"] },
+            { q: "რა არის Router-ის მთავარი დანიშნულება ქსელში?", a: "სხვადასხვა ქსელების დაკავშირება და ტრაფიკის ოპტიმალური გზით გადაგზავნა", o: ["მხოლოდ Wi-Fi", "სხვადასხვა ქსელების დაკავშირება და ტრაფიკის ოპტიმალური გზით გადაგზავნა", "ინტერნეტის სიჩქარის გაზრდა", "ფაილების შენახვა", "ვირუსებისგან დაცვა"] },
+            { q: "რას ნიშნავს PoE (Power over Ethernet) Switch-ი?", a: "სვიჩი, რომელსაც შეუძლია კვება მიაწოდოს მოწყობილობებს Ethernet კაბელით", o: ["ოპტიკური სვიჩი", "სვიჩი კვების გარეშე", "სვიჩი, რომელსაც შეუძლია კვება მიაწოდოს მოწყობილობებს Ethernet კაბელით", "უსადენო სვიჩი", "მხოლოდ სერვერებისთვის"] },
+            { q: "ვიდეო სისტემებში, რა განსხვავებაა DVR-სა და NVR-ს შორის?", a: "DVR ამუშავებს ანალოგურ სიგნალს, NVR - ციფრულ (IP) სიგნალს", o: ["DVR უფრო სწრაფია", "DVR ამუშავებს ანალოგურ სიგნალს, NVR - ციფრულ (IP) სიგნალს", "NVR მხოლოდ უსადენოა", "DVR-ს არ სჭირდება HDD", "განსხვავება არ არის"] },
+            { q: "რომელი სტანდარტის მიხედვით ლაგდება ფერები T568B-ში?", a: "თეთრი-ნარინჯისფერი, ნარინჯისფერი...", o: ["თეთრი-მწვანე, მწვანე...", "თეთრი-ნარინჯისფერი, ნარინჯისფერი...", "ლურჯი, თეთრი-ლურჯი...", "ყავისფერი, თეთრი-ყავისფერი...", "წითელი, შავი..."] },
+            { q: "რომელი ფერით იწყება T568A სტანდარტი?", a: "თეთრი-მწვანე", o: ["თეთრი-ნარინჯისფერი", "თეთრი-მწვანე", "ლურჯი", "ყავისფერი", "ნარინჯისფერი"] },
+            { q: "რა არის IP კამერის უპირატესობა ანალოგურთან შედარებით?", a: "მაღალი რეზოლუცია და მონაცემთა გადაცემა ქსელით", o: ["უფრო იაფია", "არ სჭირდება კაბელი", "მაღალი რეზოლუცია და მონაცემთა გადაცემა ქსელით", "მხოლოდ ელემენტზე მუშაობს", "მხოლოდ შავ-თეთრია"] },
+            { q: "T568B სტანდარტში, რომელი ფერია მე-6 პოზიციაზე?", a: "მწვანე", o: ["ნარინჯისფერი", "ლურჯი", "მწვანე", "თეთრი-მწვანე", "ყავისფერი"] },
+            { q: "რომელ კაბელს ვიყენებთ IP კამერებისთვის?", a: "Cat5e ან Cat6", o: ["კოაქსიალური", "ტელეფონის", "Cat5e ან Cat6", "HDMI", "Power კაბელი"] },
+            { q: "რა მოხდება, თუ კაბელის ბოლოებზე სხვადასხვა სტანდარტს (A და B) გამოვიყენებთ?", a: "მივიღებთ Crossover კაბელს", o: ["არ იმუშავებს", "Straight კაბელი", "მივიღებთ Crossover კაბელს", "სიჩქარე გაიზრდება", "მოკლე ჩართვა"] },
+            { q: "რას ნიშნავს 'ONVIF' პროტოკოლი?", a: "IP მოწყობილობების ურთიერთთავსებადობის სტანდარტი", o: ["დაშიფვრის მეთოდი", "მეხსიერების ტიპი", "IP მოწყობილობების ურთიერთთავსებადობის სტანდარტი", "ღამის ხედვა", "ბრუნვის სიჩქარე"] },
+            { q: "რა არის VLAN-ის მთავარი დანიშნულება?", a: "ფიზიკური სვიჩის დაყოფა ლოგიკურ იზოლირებულ ქსელებად", o: ["სიჩქარის გაზრდა", "ფიზიკური სვიჩის დაყოფა ლოგიკურ იზოლირებულ ქსელებად", "Wi-Fi გაძლიერება", "PoE მიწოდება", "სერვერის დაცვა"] },
+            { q: "რომელი Wi-Fi პროტოკოლია ყველაზე დაცული?", a: "WPA3", o: ["WEP", "WPA", "WPA2", "WPA3", "OPEN"] },
+            { q: "რა არის SSID?", a: "Wi-Fi ქსელის სახელი", o: ["პაროლი", "Wi-Fi ქსელის სახელი", "IP ტიპი", "MAC სინონიმი", "პორტი"] },
+            { q: "რას აკეთებს 'MAC Filtering'?", a: "მართავს მოწყობილობების წვდომას ფიზიკური მისამართით", o: ["ტრაფიკის დაშიფვრა", "მართავს მოწყობილობების წვდომას ფიზიკური მისამართით", "IP დარიგება", "არხის შეცვლა", "საიტის დაბლოკვა"] },
+            { q: "რომელი ხელსაწყო გამოიყენება კონექტორის დასაჭერად?", a: "Crimper", o: ["Tester", "Crimper", "Punch Down", "Screwdriver", "Stripper"] },
+            { q: "რა არის Cat6-ის მაქსიმალური სიგრძე 10 Gbps-ისთვის?", a: "55 მეტრი", o: ["10 მეტრი", "55 მეტრი", "100 მეტრი", "200 მეტრი", "500 მეტრი"] },
+            { q: "რას ნიშნავს 'Ping'?", a: "ამოწმებს კავშირს და ზომავს დაყოვნებას", o: ["ცვლის IP-ს", "ამოწმებს კავშირს და ზომავს დაყოვნებას", "შლის პარამეტრებს", "ტვირთავს ფაილს", "თიშავს როუტერს"] },
+            { q: "რომელი პროტოკოლი გამოიყენება დაშიფრული დისტანციური მართვისთვის?", a: "SSH", o: ["Telnet", "SSH", "HTTP", "FTP", "ICMP"] },
+            { q: "რა არის 10.0.0.0/8 დიაპაზონი?", a: "Private IP", o: ["Public IP", "Private IP", "Multicast", "NASA", "Loopback"] },
+            { q: "რა ფუნქციას ასრულებს NAT?", a: "Private IP-ს გარდაქმნა Public IP-ად", o: ["დაშიფვრა", "Private IP-ს გარდაქმნა Public IP-ად", "დარეზერვება", "პაროლის შეცვლა", "ზომავს სიჩქარეს"] },
+            { q: "რომელ სიხშირეზე მუშაობს 802.11b/g?", a: "2.4 GHz", o: ["2.4 GHz", "5 GHz", "60 GHz", "900 MHz", "2.1 GHz"] },
+            { q: "რა არის 'Dual Band' როუტერი?", a: "მუშაობს 2.4 GHz და 5 GHz სიხშირეებზე", o: ["2 ანტენა", "მუშაობს 2.4 GHz და 5 GHz სიხშირეებზე", "2 პროვაიდერი", "2 კვება", "მხოლოდ ოპტიკა"] },
+            { q: "რას ნიშნავს 'Half-Duplex'?", a: "გადაცემა ორივე მიმართულებით, ოღონდ არა ერთდროულად", o: ["მხოლოდ ერთი მხარე", "ერთდროულად ორივე", "გადაცემა ორივე მიმართულებით, ოღონდ არა ერთდროულად", "წყვეტილი კავშირი", "მხოლოდ Wi-Fi"] },
+            { q: "რა არის 'Subnet Mask'-ის დანიშნულება?", a: "ქსელის და ჰოსტის ნაწილის გამოყოფა", o: ["დაშიფვრა", "ქსელის და ჰოსტის ნაწილის გამოყოფა", "Gateway-ს პოვნა", "MAC დამალვა", "სიჩქარის ლიმიტი"] },
+            { q: "რომელ პორტს იყენებს HTTP?", a: "80", o: ["21", "25", "53", "80", "443"] },
+            { q: "რომელ პორტს იყენებს HTTPS?", a: "443", o: ["80", "443", "110", "143", "3389"] },
+            { q: "რა არის 'Static Reservation' DHCP-ზე?", a: "MAC-ისთვის მუდმივი IP-ს მიბმა", o: ["გათიშვა", "MAC-ისთვის მუდმივი IP-ს მიბმა", "დროებითი გათიშვა", "ერთი IP ყველას", "წაშლა"] },
+            { q: "რას აკეთებს 'Network Loop'?", a: "იწვევს ტრაფიკის ბრუნვას და ქსელის გათიშვას", o: ["აჩქარებს", "იწვევს ტრაფიკის ბრუნვას და ქსელის გათიშვას", "იცავს", "აკეთებს Backup-ს", "Wi-Fi სიგნალი"] },
+            { q: "რომელი პროტოკოლი გამოიყენება მონიტორინგისთვის?", a: "SNMP", o: ["SMTP", "SNMP", "SIP", "SMB", "SSH"] },
+            { q: "რას ნიშნავს 'QoS'?", a: "პრიორიტეტი გარკვეული ტრაფიკისთვის", o: ["პაროლის შემოწმება", "პრიორიტეტი გარკვეული ტრაფიკისთვის", "კაბელის ხარისხი", "ლიმიტი", "კამერის კუთხე"] }
+        ];
+
+        let currentIdx = 0, timeLeft = 45 * 60, studentName = "";
+        let userAnswers = new Array(quizData.length).fill(null);
+        let timerId = null;
+
+        function shuffle(a) {
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        function startQuiz() {
+            const input = document.getElementById('student-name');
+            if (!input.value.trim()) return alert("გთხოვთ შეიყვანოთ სახელი!");
+            studentName = input.value.trim();
+            
+            shuffle(quizData);
+            quizData.forEach(q => shuffle(q.o));
+
+            document.getElementById('welcome-screen').classList.add('hidden');
+            document.getElementById('quiz-screen').classList.remove('hidden');
+            document.getElementById('timer-box').classList.remove('hidden');
+            initNav();
+            loadQuestion(0);
+            startTimer();
+        }
+
+        function initNav() {
+            const grid = document.getElementById('nav-grid');
+            grid.innerHTML = '';
+            quizData.forEach((_, i) => {
+                const dot = document.createElement('div');
+                dot.className = "nav-dot";
+                dot.innerText = i + 1;
+                dot.id = `nav-${i}`;
+                dot.onclick = () => loadQuestion(i);
+                grid.appendChild(dot);
+            });
+        }
+
+        function startTimer() {
+            timerId = setInterval(() => {
+                timeLeft--;
+                let m = Math.floor(timeLeft / 60), s = timeLeft % 60;
+                document.getElementById('timer-box').innerText = `${m}:${s < 10 ? '0'+s : s}`;
+                if (timeLeft <= 0) endQuiz();
+            }, 1000);
+        }
+
+        // კითხვის საკვანძო სიტყვებიდან სურათის URL
+        function getQuestionImage(question) {
+            const q = question.toLowerCase();
+            // Unsplash-ის სტატიკური სურათები თემის მიხედვით
+            if (q.includes('dhcp') || q.includes('ip მისამართ') || q.includes('static') || q.includes('dynamic address') || q.includes('static reservation'))
+                return 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800&q=80'; // სერვერი
+            if (q.includes('ipv6') || q.includes('ipv4') || q.includes('128 ბიტ') || q.includes('32 ბიტ'))
+                return 'https://images.unsplash.com/photo-1614064641938-3bbee52942c7?w=800&q=80'; // ბინარული კოდი
+            if (q.includes('osi') || q.includes('დონე') || q.includes('layer'))
+                return 'https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=800&q=80'; // ქსელის სქემა
+            if (q.includes('router') || q.includes('routing') || q.includes('default gateway'))
+                return 'https://images.unsplash.com/photo-1606904825846-647eb07f5be2?w=800&q=80'; // router
+            if (q.includes('switch') || q.includes('hub') || q.includes('vlan') || q.includes('poe'))
+                return 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800&q=80'; // network switch
+            if (q.includes('mac მისამართ') || q.includes('mac filter'))
+                return 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=800&q=80'; // circuit board
+            if (q.includes('ftp') || q.includes('ფაილ'))
+                return 'https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=800&q=80'; // ფაილი
+            if (q.includes('ethernet') || q.includes('lan') || q.includes('wlan') || q.includes('ლოკალური ქსელ'))
+                return 'https://images.unsplash.com/photo-1597852074816-d933c7d2b988?w=800&q=80'; // ethernet
+            if (q.includes('http') || q.includes('web') || q.includes('ბრაუზ') || q.includes('https'))
+                return 'https://images.unsplash.com/photo-1461749280684-dccba630e2f6?w=800&q=80'; // web
+            if (q.includes('mesh'))
+                return 'https://images.unsplash.com/photo-1551703599-6b3e8379aa8c?w=800&q=80'; // mesh
+            if (q.includes('fiber') || q.includes('ოპტიკ') || q.includes('სინათლ'))
+                return 'https://images.unsplash.com/photo-1516110833967-0b5716ca1387?w=800&q=80'; // fiber optic
+            if (q.includes('კაბელ') || q.includes('twisted') || q.includes('coaxial') || q.includes('utp') || q.includes('stp') || q.includes('cat5') || q.includes('cat6') || q.includes('rj-45') || q.includes('t568') || q.includes('crimper') || q.includes('გრეხილ'))
+                return 'https://images.unsplash.com/photo-1605810230434-7631ac76ec81?w=800&q=80'; // cable
+            if (q.includes('კამერ') || q.includes('dvr') || q.includes('nvr') || q.includes('ip კამერ') || q.includes('cctv') || q.includes('onvif') || q.includes('ვიდეო'))
+                return 'https://images.unsplash.com/photo-1557597774-9d273605dfa9?w=800&q=80'; // camera
+            if (q.includes('wi-fi') || q.includes('wifi') || q.includes('wireless') || q.includes('ssid') || q.includes('wpa') || q.includes('dual band') || q.includes('802.11') || q.includes('სიხშირ') || q.includes('ghz'))
+                return 'https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=800&q=80'; // wifi router
+            if (q.includes('firewall') || q.includes('უსაფრთხო') || q.includes('ssh') || q.includes('დაშიფრ') || q.includes('wpa3') || q.includes('vpn'))
+                return 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=800&q=80'; // security
+            if (q.includes('pan') || q.includes('bluetooth') || q.includes('personal area'))
+                return 'https://images.unsplash.com/photo-1608843238890-ad8cc56a8e79?w=800&q=80'; // bluetooth
+            if (q.includes('man ') || q.includes('wan') || q.includes('ქალაქ') || q.includes('global'))
+                return 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800&q=80'; // globe network
+            if (q.includes('tcp') || q.includes('udp') || q.includes('transport') || q.includes('protocol') || q.includes('პროტოკოლ'))
+                return 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=800&q=80'; // server
+            if (q.includes('dns'))
+                return 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=800&q=80'; // dns/server
+            if (q.includes('smtp') || q.includes('imap') || q.includes('pop3') || q.includes('ელ-ფოსტ') || q.includes('mail'))
+                return 'https://images.unsplash.com/photo-1563986768609-322da13575f3?w=800&q=80'; // email
+            if (q.includes('subnet') || q.includes('nat') || q.includes('cidr') || q.includes('class a') || q.includes('class b') || q.includes('class c') || q.includes('class d') || q.includes('loopback') || q.includes('private ip') || q.includes('bandwidth'))
+                return 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&q=80'; // network diagram
+            if (q.includes('ping') || q.includes('snmp') || q.includes('qos') || q.includes('მონიტორინგ'))
+                return 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800&q=80'; // monitoring
+            if (q.includes('p2p') || q.includes('client') || q.includes('server') || q.includes('კლიენტ') || q.includes('სერვერ'))
+                return 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800&q=80'; // server room
+            if (q.includes('star') || q.includes('ring') || q.includes('bus') || q.includes('ტოპოლოგ') || q.includes('hybrid'))
+                return 'https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=800&q=80'; // topology
+            if (q.includes('collision') || q.includes('loop') || q.includes('duplex'))
+                return 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=800&q=80'; // circuit
+            // ნაგულისხმევი
+            return 'https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=800&q=80';
+        }
+
+        function loadQuestion(idx) {
+            currentIdx = idx;
+            const q = quizData[currentIdx];
+            
+            // UI განახლება
+            document.getElementById('q-number').innerText = `კითხვა ${currentIdx + 1} / 90`;
+            document.getElementById('question-text').innerText = q.q;
+            document.getElementById('progress-bar').style.width = `${((currentIdx+1)/90)*100}%`;
+            
+            // სურათის ჩვენება
+            const imgContainer = document.getElementById('question-image');
+            const imgEl = document.getElementById('question-img');
+            const imgUrl = getQuestionImage(q.q);
+            imgEl.src = imgUrl;
+            imgEl.onerror = () => { imgContainer.style.display = 'none'; };
+            imgEl.onload = () => { imgContainer.style.display = 'flex'; };
+            
+            // ნავიგაციის აქტივაცია
+            document.querySelectorAll('.nav-dot').forEach(d => d.classList.remove('current'));
+            const activeDot = document.getElementById(`nav-${currentIdx}`);
+            activeDot.classList.add('current');
+            
+            // ავტომატური სქროლვა ნავიგაციაში
+            activeDot.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+            // პასუხების რაოდენობის განახლება
+            const answeredCount = userAnswers.filter(a => a !== null).length;
+            document.getElementById('nav-count').innerText = `${answeredCount}/90`;
+
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+            q.o.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = `w-full text-left p-4 border rounded-2xl text-sm transition-all hover:bg-indigo-50 ${userAnswers[currentIdx] === opt ? 'border-indigo-600 bg-indigo-50 font-bold shadow-sm' : 'border-gray-100'}`;
+                btn.innerText = opt;
+                btn.onclick = () => {
+                    userAnswers[currentIdx] = opt;
+                    document.getElementById(`nav-${currentIdx}`).classList.add('answered');
+                    loadQuestion(currentIdx);
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function nextQuestion() { if(currentIdx < 89) loadQuestion(currentIdx+1); else confirmEnd(); }
+        function prevQuestion() { if(currentIdx > 0) loadQuestion(currentIdx-1); }
+        function confirmEnd() { if(confirm("ნამდვილად გსურთ დასრულება?")) endQuiz(); }
+
+        function endQuiz() {
+            clearInterval(timerId);
+            document.getElementById('quiz-screen').classList.add('hidden');
+            document.getElementById('timer-box').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            
+            let correctCount = 0;
+            const review = document.getElementById('review-area');
+            review.innerHTML = '';
+
+            quizData.forEach((q, i) => {
+                const isCorrect = userAnswers[i] === q.a;
+                if(isCorrect) correctCount++;
+                const card = document.createElement('div');
+                card.className = `pdf-card ${isCorrect ? 'bg-green-50' : 'bg-red-50'}`;
+                card.innerHTML = `<p class="font-bold text-xs">${i+1}. ${q.q}</p>
+                                  <p class="text-[10px] mt-1 italic">თქვენი: ${userAnswers[i]||'---'} | <span class="text-green-600 font-bold">სწორი: ${q.a}</span></p>`;
+                review.appendChild(card);
+            });
+
+            const p = Math.round((correctCount/90)*100);
+            document.getElementById('res-name').innerText = studentName;
+            document.getElementById('res-percent').innerText = p + '%';
+            document.getElementById('res-percent').className = `text-4xl font-black ${p>=75 ? 'text-green-600' : 'text-red-600'}`;
+
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('ka-GE', {year:'numeric', month:'long', day:'numeric'});
+            const correctStr = `${correctCount}/90`;
+
+            if(p >= 75) {
+                // ეკრანის სერტიფიკატი
+                document.getElementById('cert-section').classList.remove('hidden');
+                document.getElementById('cert-student-name').innerText = studentName;
+                document.getElementById('cert-score').innerText = p + '%';
+                document.getElementById('cert-correct').innerText = correctStr;
+                document.getElementById('cert-date').innerText = dateStr;
+
+                // PDF სერტიფიკატი
+                document.getElementById('cert-section-pdf').classList.remove('hidden');
+                document.getElementById('pdf-student-name').innerText = studentName;
+                document.getElementById('pdf-score').innerText = p + '%';
+                document.getElementById('pdf-correct').innerText = correctStr;
+                document.getElementById('pdf-date').innerText = dateStr;
+
+                document.getElementById('fail-message').classList.add('hidden');
+                document.getElementById('cert-actions').classList.remove('hidden');
+                document.getElementById('cert-actions').classList.add('flex');
+            } else {
+                document.getElementById('cert-section').classList.add('hidden');
+                document.getElementById('cert-section-pdf').classList.add('hidden');
+                document.getElementById('fail-message').classList.remove('hidden');
+                document.getElementById('cert-actions').classList.add('hidden');
+            }
+        }
+
+        function downloadPDF() {
+            const btn = event.currentTarget;
+            const originalText = btn.innerHTML;
+            btn.innerText = "ფაილი მზადდება...";
+            btn.disabled = true;
+            
+            const element = document.getElementById('report-content');
+            const opt = {
+                margin: 8,
+                filename: `Exam_Report_${studentName}.pdf`,
+                image: { type: 'jpeg', quality: 0.95 },
+                html2canvas: { scale: 2, useCORS: true, letterRendering: true },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+            };
+
+            html2pdf().set(opt).from(element).save().then(() => {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            });
+        }
+
+        function downloadCertificate() {
+            const btn = event.currentTarget;
+            const originalText = btn.innerHTML;
+            btn.innerText = "სერტიფიკატი მზადდება...";
+            btn.disabled = true;
+
+            const certEl = document.getElementById('cert-section-pdf');
+            certEl.style.display = 'block';
+
+            const opt = {
+                margin: 15,
+                filename: `Certificate_${studentName}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 3, useCORS: true },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+            };
+
+            html2pdf().set(opt).from(certEl).save().then(() => {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            });
+        }
+    </script>
+</body>
+</html>
